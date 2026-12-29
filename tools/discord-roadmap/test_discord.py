@@ -12,7 +12,8 @@ class DiscordTests(unittest.TestCase):
     def setUp(self):
         self.mid = "123456789012345678"
         self.path = "/api/v10/webhooks/123/fake"
-        self.env = dict(DISCORD_TEST_WEBHOOK_URL="https://discord.com/api/webhooks/123/fake",
+        self.env = dict(WEBHOOK_URL="https://discord.com/api/webhooks/123/fake",
+                        GITHUB_EVENT_NAME="workflow_dispatch",
                         MESSAGE_ID=self.mid, MODE="update", GITHUB_RUN_ATTEMPT="1",
                         CREATE_RUN="2", GITHUB_RUN_NUMBER="2")
         config = json.loads(roadmap.CONFIG.read_text(encoding="utf-8"))
@@ -90,10 +91,33 @@ class DiscordTests(unittest.TestCase):
         for changes in [dict(MODE="create"), dict(MODE="create", MESSAGE_ID="", CREATE_RUN="1"),
                         dict(MODE="create", MESSAGE_ID="", GITHUB_RUN_ATTEMPT="2"),
                         dict(MESSAGE_ID=""), dict(MESSAGE_ID="../"), dict(MODE="other"),
-                        dict(DISCORD_TEST_WEBHOOK_URL="https://example.org/api/webhooks/123/fake")]:
+                        dict(WEBHOOK_URL="https://example.org/api/webhooks/123/fake")]:
             with self.assertRaises(dm.DeliveryError):
                 dm.deliver(self.embed, dict(self.env, **changes))
         self.check_calls()
+
+    def test_schedule_without_id_skips_even_if_create_was_requested(self):
+        for mode in ("create", "update"):
+            result = dm.deliver(self.embed, dict(GITHUB_EVENT_NAME="schedule", MODE=mode))
+            self.assertIn("Skipped", result)
+        self.check_calls()
+
+    def test_only_manual_dispatch_can_create(self):
+        for event, mid in [("schedule", self.mid), ("push", ""), ("", "")]:
+            with self.assertRaises(dm.DeliveryError):
+                dm.deliver(self.embed, dict(self.env, GITHUB_EVENT_NAME=event,
+                                            MODE="create", MESSAGE_ID=mid))
+        self.check_calls()
+
+    def test_scheduled_update(self):
+        env = dict(self.env, GITHUB_EVENT_NAME="schedule", CREATE_RUN="")
+        old = dict(self.embed, description="Earlier progress")
+        self.simulate(dict(self.message, embeds=[old]), self.message, self.message, 404)
+        self.assertIn("Updated", dm.deliver(self.embed, env))
+        self.assertIn("Unchanged", dm.deliver(self.embed, env))
+        with self.assertRaises(dm.DeliveryError):
+            dm.deliver(self.embed, env)
+        self.check_calls("GET", "PATCH", "GET", "GET")
 
     def test_missing_or_unrelated_message(self):
         for response in [404, 401, 429, 500, dict(self.message, id="123456789012345679"),

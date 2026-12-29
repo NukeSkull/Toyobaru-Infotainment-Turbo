@@ -1,4 +1,4 @@
-"""Send or edit one test roadmap. Never retry an ambiguous POST."""
+"""Send or edit one roadmap. Never retry an ambiguous POST."""
 import http.client
 import json
 import os
@@ -39,7 +39,7 @@ def validate(message, webhook_id, expected_id):
             or message.get("attachments") or len(embeds) != 1
             or embeds[0].get("url") != PROJECT_URL
             or not embeds[0].get("footer", {}).get("text", "").startswith(MARKER + "  ·  ")):
-        raise DeliveryError("Unexpected message or webhook. Verify the saved test message ID.")
+        raise DeliveryError("Unexpected message or webhook. Verify the saved message ID.")
     return embeds[0]
 
 
@@ -51,13 +51,19 @@ def comparable(embed):
 
 
 def deliver(embed, env):
-    url = env.get("DISCORD_TEST_WEBHOOK_URL", "")
-    match = re.fullmatch(r"https://discord\.com/api(?:/v10)?(/webhooks/([0-9]+)/[A-Za-z0-9_.-]+)", url)
-    if not match:
-        raise DeliveryError("Invalid test webhook configuration.")
-    path, webhook_id = match.groups()
     message_id = env.get("MESSAGE_ID", "")
     mode = env["MODE"]
+    event = env.get("GITHUB_EVENT_NAME")
+    if event == "schedule" and not message_id:
+        return "Skipped. No saved message ID."
+    if event != "workflow_dispatch" and not (event == "schedule" and mode == "update"):
+        raise DeliveryError("Only manual dispatch and scheduled updates are allowed.")
+
+    url = env.get("WEBHOOK_URL", "")
+    match = re.fullmatch(r"https://discord\.com/api(?:/v10)?(/webhooks/([0-9]+)/[A-Za-z0-9_.-]+)", url)
+    if not match:
+        raise DeliveryError("Invalid webhook configuration.")
+    path, webhook_id = match.groups()
     if mode == "create":
         if (message_id or env["GITHUB_RUN_ATTEMPT"] != "1"
                 or env["CREATE_RUN"] != env["GITHUB_RUN_NUMBER"]):
@@ -70,7 +76,7 @@ def deliver(embed, env):
             return "Unchanged. No edit sent."
         message = request(path, "PATCH", suffix, embed)
     else:
-        raise DeliveryError("Update requires a valid test message ID.")
+        raise DeliveryError("Update requires a valid message ID.")
 
     saved = validate(message, webhook_id, message_id)
     if comparable(saved) != comparable(embed):
@@ -84,4 +90,4 @@ if __name__ == "__main__":
     except DeliveryError as error:
         sys.exit(str(error))
     except Exception:
-        sys.exit("Delivery unconfirmed. Inspect the test channel before any new creation.")
+        sys.exit("Delivery unconfirmed. Inspect the channel before any new creation.")
