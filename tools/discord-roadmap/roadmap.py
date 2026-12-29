@@ -5,8 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
-
 CONFIG = Path(__file__).with_name("milestones.json")
 OUTPUT = Path("test-logs/roadmap.png")
 COLORS = {"Completed": "#51e4b2", "In Progress": "#64c4ff",
@@ -121,12 +119,14 @@ def rows(config):
             raise ValueError("Unknown milestone state.")
         status, percent = summarize(issues)
         if (state == "CLOSED") != (status == "Completed"):
-            print(f"::warning::{code} is {state} on GitHub but {status} in Projects.")
+            print(f"::warning::{code} is {state} on GitHub but {status} in Projects.", file=sys.stderr)
         result.append((code, spec["label"], status, percent))
     return result
 
 
 def font(size, bold=False):
+    from PIL import ImageFont
+
     for name in ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf",
                  "arialbd.ttf" if bold else "arial.ttf"):
         try:
@@ -137,6 +137,8 @@ def font(size, bold=False):
 
 
 def render(data, date):
+    from PIL import Image, ImageDraw
+
     width = 1120
     title, label, small, metric = font(71, True), font(42, True), font(33, True), font(40, True)
     cards = []
