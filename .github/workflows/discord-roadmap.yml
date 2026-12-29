@@ -1,0 +1,54 @@
+name: Discord Roadmap
+
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Update the saved message or create the first production roadmap
+        required: true
+        type: choice
+        default: update
+        options: [update, create]
+      create_run:
+        description: For create only, confirm the next run number of Discord Roadmap
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-roadmap-production
+  cancel-in-progress: false
+
+jobs:
+  roadmap:
+    if: >-
+      github.repository == 'c0rnelone/Toyobaru-Infotainment-Turbo' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && vars.DISCORD_ROADMAP_MESSAGE_ID != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/discord-roadmap
+
+      - name: Build native embed from public Project Status
+        env:
+          GH_TOKEN: ${{ secrets.ROADMAP_PROJECT_READ_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::Missing Projects read token."; exit 1; }
+          python3 tools/discord-roadmap/discord_embed.py > "$RUNNER_TEMP/roadmap.json"
+
+      - name: Deliver production roadmap
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_ROADMAP_WEBHOOK_URL }}
+          MESSAGE_ID: ${{ vars.DISCORD_ROADMAP_MESSAGE_ID }}
+          MODE: ${{ github.event_name == 'schedule' && 'update' || inputs.mode }}
+          CREATE_RUN: ${{ inputs.create_run }}
+        run: python3 tools/discord-roadmap/discord_message.py < "$RUNNER_TEMP/roadmap.json"

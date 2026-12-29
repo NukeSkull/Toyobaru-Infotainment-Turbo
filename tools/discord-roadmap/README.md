@@ -1,5 +1,48 @@
 # Project roadmap
 
+## Discord Roadmap (production)
+
+The [production workflow](../../.github/workflows/discord-roadmap.yml) and the
+manual test workflow share the renderer, Project query and message editor.
+They use separate webhooks, message IDs and concurrency groups. Production
+runs only on the upstream repository's main branch. Manual and scheduled
+production runs are serialized. The repository token only reads contents.
+The Project token and webhook are passed to separate steps.
+
+### Initial deployment after maintainer review and merge
+
+1. In the upstream repository, open Settings → Secrets and variables → Actions.
+   Keep the existing `ROADMAP_PROJECT_READ_TOKEN` secret. Set the repository
+   secret `DISCORD_ROADMAP_WEBHOOK_URL` to the webhook for the intended
+   production channel. Never paste the URL into a workflow input or log.
+2. Verify that there is no production roadmap to reuse. If one already exists,
+   save its ID and use **update**. For a new message only, leave the repository
+   variable `DISCORD_ROADMAP_MESSAGE_ID` unset.
+3. Go to Actions → **Discord Roadmap** → Run workflow → main. Select **create**
+   and enter the next run number of this production workflow in `create_run`.
+   Use 1 only if there are no previous runs. Include skipped schedules when
+   checking the latest run number. Only the first attempt can create.
+4. Confirm exactly one message in the intended channel. Save its link and use
+   Discord Developer Mode → Copy Message ID. In Actions → Variables, set
+   `DISCORD_ROADMAP_MESSAGE_ID` to those digits. Keep the same webhook.
+5. Dispatch **update** with `create_run` blank. Check the original link and ID.
+   With identical content the timestamp stays unchanged and the log says
+   "Unchanged. No edit sent." After a visible change expect "Updated in place."
+
+### Daily checks and recovery
+
+At 08:17 UTC daily (`17 8 * * *`), a scheduled run can only update. Without
+the production ID the entire job is skipped before checkout or network calls.
+After setup, filter the production workflow runs by the **schedule** event
+and check the delivery step and original message link. GitHub may delay runs
+or disable schedules after 60 days of public repository inactivity. See
+[GitHub scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+An invalid ID, missing message or failed edit cannot trigger a new POST.
+If creation was interrupted, check Discord for an existing message and recover
+its ID before considering another explicit creation. To pause daily edits,
+disable this production workflow in Actions. Keep the message and saved ID.
+
 ## Discord Roadmap Test
 
 The [manual test workflow](../../.github/workflows/discord-roadmap-test.yml)
@@ -43,9 +86,6 @@ channel before requesting another creation. Recover the ID from Discord if
 the message exists. Discord webhooks cannot discover an earlier message by
 searching channel history. A new explicit creation without a saved ID could
 otherwise duplicate it.
-
-Production is out of scope. Reserve `DISCORD_ROADMAP_WEBHOOK_URL` and
-`DISCORD_ROADMAP_MESSAGE_ID` for a separately reviewed rollout.
 
 ## Roadmap PNG validation
 
