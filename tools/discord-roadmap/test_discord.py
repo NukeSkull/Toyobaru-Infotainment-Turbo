@@ -34,7 +34,12 @@ class DiscordTests(unittest.TestCase):
         calls = self.conn.request.call_args_list
         self.assertEqual([c.args[0] for c in calls], list(methods))
         for call in calls:
-            method, path, body, _ = call.args
+            method, path, body, headers = call.args
+            self.assertEqual(
+                headers.get("User-Agent"),
+                "DiscordBot (https://github.com/c0rnelone/Toyobaru-Infotainment-Turbo, 1.0)",
+                method,
+            )
             suffix = "?wait=true" if method == "POST" else "/messages/" + self.mid
             self.assertEqual(path, self.path + suffix)
             if method == "GET":

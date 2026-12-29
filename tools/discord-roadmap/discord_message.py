@@ -5,8 +5,9 @@ import os
 import re
 import sys
 
-from discord_embed import MARKER, PROJECT_URL
+from discord_embed import MARKER, PROJECT_URL, REPO_URL
 
+USER_AGENT = f"DiscordBot ({REPO_URL}, 1.0)"
 SNOWFLAKE = re.compile(r"[1-9][0-9]{16,19}")
 
 
@@ -21,7 +22,7 @@ def request(path, method, suffix, embed=None):
     conn = http.client.HTTPSConnection("discord.com", timeout=20)
     try:
         conn.request(method, "/api/v10" + path + suffix, body,
-                     {"Content-Type": "application/json"})
+                     {"Content-Type": "application/json", "User-Agent": USER_AGENT})
         response = conn.getresponse()
         if response.status != 200:
             raise DeliveryError(f"Discord returned HTTP {response.status}.")
