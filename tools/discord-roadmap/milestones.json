@@ -1,0 +1,46 @@
+{
+  "M01": {
+    "number": 1,
+    "label": "Initial Platform Identification"
+  },
+  "M02": {
+    "number": 2,
+    "label": "Reference Firmware Analysis"
+  },
+  "M03": {
+    "number": 3,
+    "label": "GR86/BRZ Firmware Verification"
+  },
+  "M04": {
+    "number": 4,
+    "label": "OEM Backup & Recovery"
+  },
+  "M05": {
+    "number": 5,
+    "label": "Platform Research & Diagnostic Tooling"
+  },
+  "M06": {
+    "number": 6,
+    "label": "Virtualized Development Environment & App Framework"
+  },
+  "M07": {
+    "number": 7,
+    "label": "Safe & Reversible Installation"
+  },
+  "M08": {
+    "number": 8,
+    "label": "First Functional Custom Application"
+  },
+  "M09": {
+    "number": 9,
+    "label": "Self-contained Installation Toolkit"
+  },
+  "M10": {
+    "number": 10,
+    "label": "Compatibility & Validation"
+  },
+  "M11": {
+    "number": 11,
+    "label": "Public Open-Source Release"
+  }
+}
